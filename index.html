@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#070d1a">
+<title>Estación Ambiental LoRa</title>
+<style>
+  :root{
+    --bg:#070d1a; --bg2:#0d1730; --card:#111b33; --card2:#172444; --line:#243256;
+    --txt:#eef3fb; --mut:#8a9bbd; --acc:#38bdf8; --ok:#22c55e; --bad:#ef4444; --warn:#f59e0b; --vio:#a78bfa;
+    --shadow:0 12px 30px rgba(0,0,0,.35);
+  }
+  [data-theme="light"]{
+    --bg:#eef3fa; --bg2:#dfe9f7; --card:#ffffff; --card2:#f4f8fe; --line:#d3deef;
+    --txt:#0f1b33; --mut:#5b6b8a; --shadow:0 10px 26px rgba(40,70,120,.14);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--txt);min-height:100vh;
+    background:radial-gradient(1100px 600px at 12% -10%,var(--bg2) 0,transparent 60%),
+               radial-gradient(900px 500px at 100% 0,rgba(56,189,248,.08) 0,transparent 60%),var(--bg);
+    padding:18px 16px 40px}
+  .wrap{max-width:1120px;margin:0 auto}
+
+  /* Header */
+  header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+  .brand{display:flex;align-items:center;gap:12px}
+  .logo{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;
+    background:linear-gradient(135deg,#0ea5e9,#6366f1);box-shadow:0 6px 18px rgba(14,165,233,.4)}
+  .logo svg{width:24px;height:24px}
+  h1{font-size:1.25rem;font-weight:800;letter-spacing:.2px;line-height:1.1}
+  .tag{font-size:.75rem;color:var(--mut);margin-top:2px}
+  .tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .pill{display:flex;align-items:center;gap:8px;font-size:.82rem;color:var(--mut);
+    background:var(--card);border:1px solid var(--line);padding:7px 12px;border-radius:999px}
+  .btn{cursor:pointer;background:var(--card);color:var(--txt);border:1px solid var(--line);
+    padding:7px 12px;border-radius:999px;font-size:.82rem;display:flex;gap:6px;align-items:center;transition:.2s}
+  .btn:hover{border-color:var(--acc)}
+  .btn.active{background:rgba(56,189,248,.15);border-color:var(--acc);color:var(--acc)}
+  .dot{width:10px;height:10px;border-radius:50%;background:var(--mut)}
+  .dot.on{background:var(--ok);animation:ping 2s infinite}
+  .dot.off{background:var(--bad)}
+  .dot.stale{background:var(--warn)}
+  @keyframes ping{0%{box-shadow:0 0 0 0 rgba(34,197,94,.6)}70%{box-shadow:0 0 0 9px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
+
+  /* Banner */
+  .banner{display:flex;align-items:center;justify-content:center;gap:10px;padding:14px 18px;border-radius:16px;
+    font-weight:700;margin-bottom:16px;letter-spacing:.3px;text-align:center;border:1px solid var(--line);background:var(--card);color:var(--mut)}
+  .banner.ok{background:rgba(34,197,94,.1);border-color:var(--ok);color:var(--ok)}
+  .banner.bad{background:rgba(239,68,68,.18);border:2px solid var(--bad);color:var(--bad);animation:pulse 1s infinite}
+  [data-theme="dark"] .banner.bad{color:#fecaca}
+  @keyframes pulse{50%{opacity:.65}}
+
+  /* Cards & grid */
+  .grid{display:grid;gap:14px}
+  .g4{grid-template-columns:repeat(auto-fit,minmax(235px,1fr))}
+  .g2{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+  .card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);
+    border-radius:20px;padding:16px 16px 14px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+  .lbl{font-size:.72rem;text-transform:uppercase;letter-spacing:.9px;color:var(--mut);display:flex;justify-content:space-between;align-items:center}
+  .chip{font-size:.68rem;padding:3px 8px;border-radius:99px;border:1px solid var(--line);text-transform:none;letter-spacing:0}
+
+  /* Gauges */
+  .gauge{width:100%;max-width:230px;margin:6px auto 0;display:block}
+  .gauge .track{fill:none;stroke:var(--line);stroke-width:11;stroke-linecap:round}
+  .gauge .fill{fill:none;stroke-width:11;stroke-linecap:round;transition:stroke-dasharray .9s cubic-bezier(.2,.8,.2,1),stroke .6s}
+  .gval{font-size:30px;font-weight:800;fill:var(--txt);font-variant-numeric:tabular-nums}
+  .gunit{font-size:12px;fill:var(--mut)}
+  .gmin,.gmax{font-size:9px;fill:var(--mut)}
+  .state{text-align:center;font-weight:700;font-size:.95rem;margin-top:-4px}
+  .hint{text-align:center;color:var(--mut);font-size:.76rem;margin-top:3px}
+  .phbar{height:8px;border-radius:99px;margin:12px 6px 0;position:relative;
+    background:linear-gradient(90deg,#ef4444,#f59e0b,#eab308,#22c55e,#06b6d4,#3b82f6,#8b5cf6)}
+  .phbar b{position:absolute;top:-4px;width:4px;height:16px;background:var(--txt);border-radius:2px;left:50%;transition:left .8s;box-shadow:0 0 0 2px var(--card)}
+
+  /* Flow */
+  .flowrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:10px}
+  .kpi .k{font-size:.7rem;color:var(--mut);text-transform:uppercase;letter-spacing:.7px}
+  .kpi .v{font-size:1.65rem;font-weight:800;font-variant-numeric:tabular-nums}
+  .kpi .v small{font-size:.8rem;color:var(--mut);font-weight:600;margin-left:3px}
+  .pipe{width:100%;height:56px;margin-top:8px}
+  .pipe .wall{fill:none;stroke:var(--line);stroke-width:22;stroke-linecap:round}
+  .pipe .wat{fill:none;stroke:#0ea5e9;stroke-width:14;stroke-linecap:round;opacity:.28}
+  .pipe .flow{fill:none;stroke:#7dd3fc;stroke-width:6;stroke-linecap:round;stroke-dasharray:3 14;animation:flowmove var(--spd,0s) linear infinite}
+  .pipe.idle .flow{animation:none;opacity:.25}
+  @keyframes flowmove{to{stroke-dashoffset:-34}}
+
+  /* Signal */
+  .sig{display:flex;align-items:flex-end;gap:4px;height:26px}
+  .sig i{width:7px;border-radius:2px;background:var(--line);transition:.4s}
+  .sig i:nth-child(1){height:30%}.sig i:nth-child(2){height:50%}.sig i:nth-child(3){height:75%}.sig i:nth-child(4){height:100%}
+  .sig i.on{background:var(--acc)}
+  .info{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+
+  /* Charts */
+  .sechead{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin:26px 0 12px}
+  h2{font-size:1.05rem;font-weight:700}
+  .tabs{display:flex;gap:6px}
+  .charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px}
+  .chart{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:20px;padding:14px;box-shadow:var(--shadow);position:relative}
+  .chart h3{font-size:.88rem;font-weight:700;display:flex;justify-content:space-between;align-items:center}
+  .chart h3 span{color:var(--mut);font-weight:500;font-size:.75rem}
+  .stats{display:flex;gap:14px;font-size:.74rem;color:var(--mut);margin:4px 0 4px;flex-wrap:wrap}
+  .stats b{color:var(--txt);font-variant-numeric:tabular-nums}
+  .cwrap{position:relative}
+  .cwrap svg{width:100%;height:auto;display:block;touch-action:pan-y}
+  .tip{position:absolute;pointer-events:none;background:var(--bg);color:var(--txt);border:1px solid var(--line);
+    padding:5px 9px;border-radius:9px;font-size:.74rem;white-space:nowrap;opacity:0;transform:translate(-50%,-120%);transition:opacity .12s;z-index:5;box-shadow:var(--shadow)}
+  .empty{color:var(--mut);font-size:.8rem;text-align:center;padding:36px 0}
+
+  /* Alerts */
+  .alerts{display:flex;flex-direction:column;gap:8px}
+  .alert{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 14px;border-radius:12px;
+    background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.45);font-size:.85rem}
+  .alert span{color:var(--mut)}
+  .none{padding:14px;border-radius:12px;background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.35);color:var(--ok);font-size:.88rem;text-align:center}
+
+  footer{margin-top:26px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;color:var(--mut);font-size:.8rem;align-items:center}
+  .err{color:var(--bad);font-size:.85rem;margin-top:12px;text-align:center}
+  @media(max-width:520px){.chart{padding:10px}.g2,.charts{grid-template-columns:1fr}}
+  @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <div class="logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7s6 6.2 6 10.6a6 6 0 0 1-12 0C6 8.900 12 2.700 12 2.700z"/></svg>
+      </div>
+      <div>
+        <h1>Estación Ambiental LoRa</h1>
+        <div class="tag">Monitoreo remoto en tiempo real · ESP32 + SX1278</div>
+      </div>
+    </div>
+    <div class="tools">
+      <div class="pill"><span class="dot" id="dot"></span><span id="stxt">Conectando…</span></div>
+      <button class="btn" id="btnSound" title="Alarma sonora y vibración en emergencia">🔔 Alarma: off</button>
+      <button class="btn" id="btnTheme" title="Cambiar tema">🌓 Tema</button>
+    </div>
+  </header>
+
+  <div class="banner" id="banner">Esperando datos…</div>
+
+  <!-- Medidores -->
+  <div class="grid g4">
+    <div class="card">
+      <div class="lbl"><span>Humedad en tierra</span><span class="chip">YL-69</span></div>
+      <svg class="gauge" viewBox="0 0 120 80" id="gTierra"></svg>
+      <div class="state" id="sTierra">--</div>
+      <div class="hint">Suelo</div>
+    </div>
+    <div class="card">
+      <div class="lbl"><span>Temperatura</span><span class="chip">DHT11</span></div>
+      <svg class="gauge" viewBox="0 0 120 80" id="gTemp"></svg>
+      <div class="state" id="sTemp">--</div>
+      <div class="hint">Ambiente</div>
+    </div>
+    <div class="card">
+      <div class="lbl"><span>Lluvia</span><span class="chip">Sensor analógico</span></div>
+      <svg class="gauge" viewBox="0 0 120 80" id="gLluvia"></svg>
+      <div class="state" id="sLluvia">--</div>
+      <div class="hint">Umbral de emergencia: <span id="umbralTxt"></span>%</div>
+    </div>
+    <div class="card">
+      <div class="lbl"><span>pH</span><span class="chip">Módulo BNC</span></div>
+      <svg class="gauge" viewBox="0 0 120 80" id="gPh"></svg>
+      <div class="state" id="sPh">--</div>
+      <div class="phbar"><b id="phMarker"></b></div>
+    </div>
+  </div>
+
+  <!-- Caudal + enlace -->
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card">
+      <div class="lbl"><span>Caudal y volumen</span><span class="chip">YF-S201</span></div>
+      <svg class="pipe idle" id="pipe" viewBox="0 0 400 56" preserveAspectRatio="none">
+        <path class="wall" d="M14 28 H386"/><path class="wat" d="M14 28 H386"/><path class="flow" d="M14 28 H386"/>
+      </svg>
+      <div class="flowrow">
+        <div class="kpi"><div class="k">Caudal</div><div class="v"><span id="caudalMl">--</span><small>mL/s</small></div></div>
+        <div class="kpi"><div class="k">Caudal</div><div class="v"><span id="caudalL">--</span><small>L/s</small></div></div>
+        <div class="kpi"><div class="k">Acumulado</div><div class="v"><span id="total">--</span><small>L</small></div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="lbl"><span>Enlace LoRa</span><span class="chip" id="loraChip">433 MHz</span></div>
+      <div class="info">
+        <div class="kpi"><div class="k">Señal (RSSI)</div><div class="v"><span id="rssi">--</span><small>dBm</small></div></div>
+        <div style="display:flex;flex-direction:column;justify-content:flex-end"><div class="sig" id="sig"><i></i><i></i><i></i><i></i></div><div class="hint" style="text-align:left;margin-top:4px" id="sigTxt">--</div></div>
+        <div class="kpi"><div class="k">Último paquete</div><div class="v" style="font-size:1.2rem" id="ago">--</div></div>
+        <div class="kpi"><div class="k">Hora del dato</div><div class="v" style="font-size:1.2rem" id="hora">--</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Historial -->
+  <div class="sechead">
+    <h2>📈 Historial</h2>
+    <div class="tabs" id="tabs">
+      <button class="btn active" data-n="60">1 h</button>
+      <button class="btn" data-n="360">6 h</button>
+      <button class="btn" data-n="1440">24 h</button>
+    </div>
+  </div>
+  <div class="charts" id="charts"></div>
+
+  <div class="sechead"><h2>🚨 Eventos de emergencia</h2></div>
+  <div class="alerts" id="alerts"><div class="none">Cargando…</div></div>
+
+  <div class="err" id="err"></div>
+
+  <footer>
+    <span id="fecha">--</span>
+    <button class="btn" id="btnCsv">⬇ Descargar historial (CSV)</button>
+  </footer>
+</div>
+
+<script>
+/* ================== CONFIGURACIÓN ================== */
+const DB_URL = "https://agrolora-telemetria-a8a69-default-rtdb.firebaseio.com/";
+const UMBRAL_EMERGENCIA = 75;   // % de lluvia (igual que en el ESP32)
+const REFRESCO_MS  = 3000;      // datos actuales
+const HISTORIAL_MS = 30000;     // historial
+const SIN_SENAL_S  = 30;        // s sin paquete = "sin señal"
+/* =================================================== */
+
+const $ = id => document.getElementById(id);
+const num = v => { const n = parseFloat(v); return isNaN(n) ? null : n; };
+const store = {
+  get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
+  set(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+};
+
+/* ---------- Tema y alarma ---------- */
+let tema = store.get("tema") || "dark";
+document.documentElement.dataset.theme = tema;
+$("btnTheme").onclick = () => {
+  tema = tema === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = tema; store.set("tema", tema);
+};
+let alarmaOn = store.get("alarma") === "1";
+function pintarBtnAlarma(){
+  $("btnSound").textContent = "🔔 Alarma: " + (alarmaOn ? "on" : "off");
+  $("btnSound").classList.toggle("active", alarmaOn);
+}
+pintarBtnAlarma();
+let audioCtx = null;
+$("btnSound").onclick = () => {
+  alarmaOn = !alarmaOn; store.set("alarma", alarmaOn ? "1" : "0"); pintarBtnAlarma();
+  if (alarmaOn){
+    try{ audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)(); audioCtx.resume(); beep(); }catch(e){}
+  }
+};
+function beep(){
+  try{
+    if(!audioCtx) return;
+    [0,0.35,0.7].forEach(t => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type="square"; o.frequency.value=880; g.gain.value=.08;
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(audioCtx.currentTime+t); o.stop(audioCtx.currentTime+t+.2);
+    });
+    if(navigator.vibrate) navigator.vibrate([250,120,250,120,250]);
+  }catch(e){}
+}
+
+/* ---------- Medidores ---------- */
+const ARCO = "M 15 62 A 45 45 0 0 1 105 62";
+function crearGauge(id, min, max, unit){
+  $(id).innerHTML = `
+    <path class="track" d="${ARCO}" pathLength="100"/>
+    <path class="fill" d="${ARCO}" pathLength="100" stroke-dasharray="0 100" stroke="#38bdf8"/>
+    <text class="gval" x="60" y="52" text-anchor="middle">--</text>
+    <text class="gunit" x="60" y="66" text-anchor="middle">${unit}</text>
+    <text class="gmin" x="15" y="76" text-anchor="middle">${min}</text>
+    <text class="gmax" x="105" y="76" text-anchor="middle">${max}</text>`;
+  $(id).dataset.min = min; $(id).dataset.max = max;
+}
+function setGauge(id, valor, color, dec=0){
+  const g = $(id), min = +g.dataset.min, max = +g.dataset.max;
+  const txt = g.querySelector(".gval");
+  if (valor === null){ txt.textContent = "--"; g.querySelector(".fill").setAttribute("stroke-dasharray","0 100"); return; }
+  const p = Math.max(0, Math.min(1, (valor-min)/(max-min))) * 100;
+  const f = g.querySelector(".fill");
+  f.setAttribute("stroke-dasharray", `${p.toFixed(1)} 100`); f.setAttribute("stroke", color);
+  txt.textContent = valor.toFixed(dec);
+}
+crearGauge("gTierra", 0, 100, "%");
+crearGauge("gTemp", 0, 50, "°C");
+crearGauge("gLluvia", 0, 100, "%");
+crearGauge("gPh", 0, 14, "pH");
+$("umbralTxt").textContent = UMBRAL_EMERGENCIA;
+
+function estadoTierra(p){ return p<30 ? ["Seco","#f59e0b"] : p<70 ? ["Húmedo","#22c55e"] : ["Saturado","#38bdf8"]; }
+function estadoTemp(t){ return t<10 ? ["Frío","#60a5fa"] : t<28 ? ["Agradable","#22c55e"] : t<35 ? ["Cálido","#f59e0b"] : ["Caluroso","#ef4444"]; }
+function estadoLluvia(p){ return p<10 ? ["Sin lluvia","#38bdf8"] : p<40 ? ["Lluvia leve","#38bdf8"] : p<UMBRAL_EMERGENCIA ? ["Lluvia moderada","#f59e0b"] : ["Lluvia fuerte","#ef4444"]; }
+function estadoPh(p){ return p<6.5 ? ["Ácido","#f59e0b"] : p<=7.5 ? ["Neutro","#22c55e"] : ["Alcalino","#8b5cf6"]; }
+function colorear(id, [txt, col]){ const e=$(id); e.textContent = txt; e.style.color = col; return col; }
+
+/* ---------- Estado en vivo ---------- */
+let ultimoTs = 0, hubEmergencia = false, datosActuales = null;
+
+function pintar(d){
+  datosActuales = d;
+  const tierra = num(d.tierra), temp = num(d.temp), ph = num(d.ph);
+  const lp = d.lluviaPct ?? 0;
+
+  if (tierra!==null){ setGauge("gTierra", tierra, colorear("sTierra", estadoTierra(tierra))); } else setGauge("gTierra", null);
+  if (temp!==null){ setGauge("gTemp", temp, colorear("sTemp", estadoTemp(temp)), 1); }
+  else { setGauge("gTemp", null); colorear("sTemp", ["Error de sensor","#ef4444"]); }
+  setGauge("gLluvia", lp, colorear("sLluvia", estadoLluvia(lp)));
+  if (ph!==null){
+    setGauge("gPh", ph, colorear("sPh", estadoPh(ph)), 2);
+    $("phMarker").style.left = Math.min(100, Math.max(0, ph/14*100)) + "%";
+  }
+
+  const ml = num(d.caudalMlS) ?? 0;
+  $("caudalMl").textContent = d.caudalMlS ?? "--";
+  $("caudalL").textContent  = d.caudalLS ?? "--";
+  $("total").textContent    = d.total ?? "--";
+  const pipe = $("pipe");
+  pipe.classList.toggle("idle", ml <= 0);
+  if (ml > 0) pipe.style.setProperty("--spd", Math.max(.25, 2.2 - Math.min(ml,60)/30) + "s");
+
+  // Señal
+  const r = d.rssi ?? null;
+  $("rssi").textContent = r ?? "--";
+  const barras = r===null?0 : r>-70?4 : r>-85?3 : r>-100?2 : 1;
+  document.querySelectorAll("#sig i").forEach((el,i)=> el.classList.toggle("on", i<barras));
+  $("sigTxt").textContent = ["--","Débil","Regular","Buena","Excelente"][barras];
+
+  // Banner
+  const b = $("banner"), emerg = lp >= UMBRAL_EMERGENCIA;
+  if (emerg){
+    b.className = "banner bad"; b.textContent = `⚠ EMERGENCIA: LLUVIA ALTA DETECTADA (${lp}%)`;
+    document.title = "⚠ EMERGENCIA · Estación LoRa";
+    if (!hubEmergencia && alarmaOn) beep();
+  } else {
+    b.className = "banner ok"; b.textContent = `✔ Estado normal · lluvia dentro de rango (${lp}%)`;
+    document.title = "Estación Ambiental LoRa";
+  }
+  hubEmergencia = emerg;
+}
+
+function formatoHace(s){
+  if (s < 60) return s + " s";
+  if (s < 3600) return Math.floor(s/60) + " min " + (s%60) + " s";
+  if (s < 86400) return Math.floor(s/3600) + " h " + Math.floor((s%3600)/60) + " min";
+  return Math.floor(s/86400) + " d";
+}
+function tickEstado(){
+  if (!ultimoTs) return;
+  const s = Math.max(0, Math.round((Date.now()-ultimoTs)/1000));
+  $("ago").textContent = "hace " + formatoHace(s);
+  $("hora").textContent = new Date(ultimoTs).toLocaleTimeString("es-MX");
+  $("fecha").textContent = "Última actualización: " + new Date(ultimoTs).toLocaleString("es-MX");
+  const dot = $("dot");
+  if (s > SIN_SENAL_S){ dot.className = "dot stale"; $("stxt").textContent = "Sin señal del nodo"; }
+  else { dot.className = "dot on"; $("stxt").textContent = "En vivo"; }
+}
+
+async function cargarActual(){
+  try{
+    const r = await fetch(`${DB_URL}/estacion/actual.json`, {cache:"no-store"});
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const d = await r.json();
+    $("err").textContent = "";
+    if (!d){ $("stxt").textContent = "Sin datos aún"; return; }
+    ultimoTs = d.ts || ultimoTs;
+    pintar(d); tickEstado();
+  }catch(e){
+    $("dot").className = "dot off"; $("stxt").textContent = "Sin conexión";
+    $("err").textContent = "No se pudo leer la base de datos: " + e.message;
+  }
+}
+
+/* ---------- Gráficas ---------- */
+const METRICAS = [
+  {k:"tierra",  t:"Humedad en tierra", u:"%",   c:"#22c55e", min:0, max:100, dec:0},
+  {k:"temp",    t:"Temperatura",       u:"°C",  c:"#f59e0b", dec:1},
+  {k:"lluvia",  t:"Lluvia",            u:"%",   c:"#38bdf8", min:0, max:100, dec:0},
+  {k:"ph",      t:"pH",                u:"",    c:"#a78bfa", min:0, max:14,  dec:2},
+  {k:"caudal",  t:"Caudal",            u:"mL/s",c:"#06b6d4", min:0, dec:1}
+];
+$("charts").innerHTML = METRICAS.map(m => `
+  <div class="chart">
+    <h3>${m.t} <span id="n_${m.k}"></span></h3>
+    <div class="stats" id="st_${m.k}"></div>
+    <div class="cwrap"><svg id="c_${m.k}" viewBox="0 0 600 190"></svg><div class="tip" id="tp_${m.k}"></div></div>
+  </div>`).join("");
+
+let hist = [], rango = 60;
+
+function fmtHora(t, largo){
+  const d = new Date(t);
+  return largo ? d.toLocaleString("es-MX",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})
+               : d.toLocaleTimeString("es-MX",{hour:"2-digit",minute:"2-digit"});
+}
+
+function dibujar(m){
+  const svg = $("c_"+m.k), tip = $("tp_"+m.k);
+  const pts = hist.map(h => ({t:h.t, v:h[m.k]})).filter(p => p.v !== null && p.v !== undefined);
+  if (pts.length < 2){
+    svg.innerHTML = `<text x="300" y="95" fill="var(--mut)" font-size="14" text-anchor="middle">Reuniendo datos…</text>`;
+    $("st_"+m.k).innerHTML = ""; return;
+  }
+  const vs = pts.map(p=>p.v);
+  let mn = m.min ?? Math.min(...vs), mx = m.max ?? Math.max(...vs);
+  if (m.min===undefined){ const pad=(mx-mn)*.1||1; mn-=pad; mx+=pad; }
+  if (m.max===undefined && m.min!==undefined){ mx = Math.max(mx, Math.max(...vs)*1.1, 1); }
+  const L=42,R=10,T=10,B=24,W=600,H=190, w=W-L-R, h=H-T-B;
+  const t0 = pts[0].t, t1 = pts[pts.length-1].t, dt = (t1-t0)||1;
+  const X = t => L + (t-t0)/dt*w, Y = v => T + h - (v-mn)/(mx-mn)*h;
+  const xy = pts.map(p => [X(p.t), Y(p.v)]);
+  const line = xy.map((p,i)=>(i?"L":"M")+p[0].toFixed(1)+","+p[1].toFixed(1)).join(" ");
+  const area = `${line} L${xy[xy.length-1][0].toFixed(1)},${T+h} L${xy[0][0].toFixed(1)},${T+h} Z`;
+  let grid = "";
+  for (let i=0;i<=4;i++){
+    const v = mn + (mx-mn)*i/4, y = Y(v);
+    grid += `<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="var(--line)" stroke-dasharray="3 4"/>
+             <text x="${L-6}" y="${y+3}" fill="var(--mut)" font-size="10" text-anchor="end">${v.toFixed(m.dec>1?1:m.dec)}</text>`;
+  }
+  let xl = "";
+  for (let i=0;i<=4;i++){
+    const t = t0 + dt*i/4;
+    xl += `<text x="${L+w*i/4}" y="${H-6}" fill="var(--mut)" font-size="10" text-anchor="${i==0?"start":i==4?"end":"middle"}">${fmtHora(t, rango>360)}</text>`;
+  }
+  // zonas de emergencia en la gráfica de lluvia
+  let extra = "";
+  if (m.k==="lluvia"){
+    const y = Y(UMBRAL_EMERGENCIA);
+    extra = `<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#ef4444" stroke-dasharray="6 4" opacity=".8"/>
+             <text x="${W-R}" y="${y-4}" fill="#ef4444" font-size="10" text-anchor="end">Emergencia</text>`;
+  }
+  svg.innerHTML = `
+    <defs><linearGradient id="gr_${m.k}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="${m.c}" stop-opacity=".4"/><stop offset="1" stop-color="${m.c}" stop-opacity="0"/></linearGradient></defs>
+    ${grid}${xl}${extra}
+    <path d="${area}" fill="url(#gr_${m.k})"/>
+    <path d="${line}" fill="none" stroke="${m.c}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+    <g id="h_${m.k}" style="display:none"><line y1="${T}" y2="${T+h}" stroke="var(--mut)" stroke-dasharray="3 3"/><circle r="5" fill="${m.c}" stroke="var(--card)" stroke-width="2"/></g>
+    <rect x="${L}" y="${T}" width="${w}" height="${h}" fill="transparent" id="r_${m.k}"/>`;
+
+  const avg = vs.reduce((a,b)=>a+b,0)/vs.length;
+  const f = v => v.toFixed(m.dec);
+  $("st_"+m.k).innerHTML = `<span>Mín <b>${f(Math.min(...vs))}</b></span><span>Prom <b>${f(avg)}</b></span><span>Máx <b>${f(Math.max(...vs))}</b></span><span>${m.u}</span>`;
+  $("n_"+m.k).textContent = pts.length + " puntos";
+
+  const rect = $("r_"+m.k), hg = $("h_"+m.k);
+  function mover(e){
+    const box = svg.getBoundingClientRect();
+    const px = (e.clientX - box.left) / box.width * W;
+    let best = 0, bd = 1e9;
+    xy.forEach((p,i)=>{ const d = Math.abs(p[0]-px); if(d<bd){bd=d;best=i;} });
+    const [x,y] = xy[best];
+    hg.style.display = "";
+    hg.querySelector("line").setAttribute("x1",x); hg.querySelector("line").setAttribute("x2",x);
+    const c = hg.querySelector("circle"); c.setAttribute("cx",x); c.setAttribute("cy",y);
+    tip.innerHTML = `<b>${f(pts[best].v)} ${m.u}</b><br>${fmtHora(pts[best].t,true)}`;
+    tip.style.left = (x/W*100) + "%"; tip.style.top = (y/H*100) + "%"; tip.style.opacity = 1;
+  }
+  function ocultar(){ hg.style.display="none"; tip.style.opacity=0; }
+  rect.addEventListener("pointermove", mover);
+  rect.addEventListener("pointerdown", mover);
+  rect.addEventListener("pointerleave", ocultar);
+}
+
+function eventos(){
+  const cont = $("alerts"), evs = [];
+  let cur = null;
+  hist.forEach(h => {
+    if (h.emerg){
+      if (!cur) cur = {ini:h.t, fin:h.t, pico:h.lluvia ?? 0};
+      cur.fin = h.t; cur.pico = Math.max(cur.pico, h.lluvia ?? 0);
+    } else if (cur){ evs.push(cur); cur = null; }
+  });
+  if (cur){ cur.activo = true; evs.push(cur); }
+  if (!evs.length){ cont.innerHTML = `<div class="none">Sin emergencias en el periodo seleccionado ✔</div>`; return; }
+  cont.innerHTML = evs.reverse().slice(0,8).map(e => {
+    const dur = Math.max(1, Math.round((e.fin-e.ini)/60000));
+    return `<div class="alert"><b>${e.activo?"🔴 En curso":"Lluvia alta"} · pico ${e.pico}%</b>
+            <span>${fmtHora(e.ini,true)} · ~${dur} min</span></div>`;
+  }).join("");
+}
+
+async function cargarHistorial(){
+  try{
+    const r = await fetch(`${DB_URL}/estacion/historial.json?orderBy="$key"&limitToLast=${rango}`, {cache:"no-store"});
+    if (!r.ok) return;
+    const obj = await r.json();
+    if (!obj) { hist = []; METRICAS.forEach(dibujar); eventos(); return; }
+    hist = Object.keys(obj).sort().map(k => {
+      const d = obj[k];
+      return { t:d.ts, tierra:num(d.tierra), temp:num(d.temp), lluvia:num(d.lluviaPct), ph:num(d.ph),
+               caudal:num(d.caudalMlS), total:num(d.total), rssi:d.rssi, emerg:!!d.emergencia };
+    }).filter(h => h.t);
+    METRICAS.forEach(dibujar); eventos();
+  }catch(e){ /* historial opcional */ }
+}
+
+$("tabs").addEventListener("click", e => {
+  const b = e.target.closest("button"); if(!b) return;
+  document.querySelectorAll("#tabs .btn").forEach(x => x.classList.remove("active"));
+  b.classList.add("active"); rango = +b.dataset.n; cargarHistorial();
+});
+
+/* ---------- Descargar CSV ---------- */
+$("btnCsv").onclick = () => {
+  if (!hist.length){ alert("Aún no hay historial para descargar."); return; }
+  const cab = "fecha,tierra_pct,temp_c,lluvia_pct,ph,caudal_ml_s,total_l,rssi_dbm,emergencia";
+  const filas = hist.map(h => [new Date(h.t).toISOString(), h.tierra, h.temp, h.lluvia, h.ph, h.caudal, h.total, h.rssi, h.emerg?1:0]
+    .map(v => v===null||v===undefined ? "" : v).join(","));
+  const blob = new Blob([cab+"\n"+filas.join("\n")], {type:"text/csv"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "historial_estacion.csv"; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+};
+
+cargarActual(); cargarHistorial();
+setInterval(cargarActual, REFRESCO_MS);
+setInterval(cargarHistorial, HISTORIAL_MS);
+setInterval(tickEstado, 1000);
+</script>
+</body>
+</html>
